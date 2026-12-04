@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "YT Saver",
+  "version": "1.0.0",
+  "description": "Salvează clipuri YouTube (întregi, doar o porțiune sau doar audio) prin yt-dlp.",
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "storage",
+    "notifications",
+    "tabs"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "YT Saver",
+    "default_popup": "popup.html",
+    "default_icon": "icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ytsaver@yo9va.ro",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

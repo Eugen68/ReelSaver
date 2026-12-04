@@ -28,6 +28,18 @@ jobs:
           npx -y web-ext@latest sign --source-dir firefox --channel unlisted \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --artifacts-dir signed
           cp signed/*.xpi ReelSaver-firefox-semnat.xpi
+      - name: YT Saver – versiune, împachetare extensie + program local
+        run: |
+          jq --arg v "1.0.${{ github.run_number }}" '.version=$v' youtube/extension/manifest.json > m.json && mv m.json youtube/extension/manifest.json
+          (cd youtube/extension && zip -r -X ../../YTSaver-firefox.xpi . -x '.*')
+          (cd youtube && zip -r -X ../YTSaver-program-local.zip native README.md)
+      - name: YT Saver – semnează la Mozilla
+        if: github.ref == 'refs/heads/main' && env.AMO_JWT_ISSUER != ''
+        continue-on-error: true
+        run: |
+          npx -y web-ext@latest sign --source-dir youtube/extension --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --artifacts-dir signed-yt
+          cp signed-yt/*.xpi YTSaver-firefox-semnat.xpi
       - uses: actions/upload-artifact@v4
         with:
           name: ReelSaver-apk
@@ -43,3 +55,6 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             ReelSaver-firefox.xpi
             ReelSaver-firefox-semnat.xpi
+            YTSaver-firefox.xpi
+            YTSaver-firefox-semnat.xpi
+            YTSaver-program-local.zip

@@ -58,3 +58,12 @@ Fișierul `ReelSaver-firefox.xpi` e în release-ul „latest” de pe GitHub.
   (rezoluție, audio/video, id-ul clipului).
 - `mux.js` unește cele două MP4 fragmentate: construiește un `moov` cu ambele piste, renumerotează
   pista audio și intercalează fragmentele `moof/mdat` după timp.
+
+---
+
+# YT Saver – clipuri YouTube în Firefox
+
+Folderul `youtube/` conține o extensie Firefox care salvează clipuri YouTube (întregi, doar o porțiune
+sau doar audio MP3) prin **yt-dlp**, rulat de un mic program local. Din release-ul „latest” iei
+`YTSaver-firefox-semnat.xpi` (extensia) și `YTSaver-program-local.zip` (programul local).
+Instrucțiunile complete sunt în [`youtube/README.md`](youtube/README.md).

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icon.svg" alt=""><h1>YT Saver</h1></header>
+
+  <div id="hostWarn" class="warn" hidden></div>
+  <p id="notyt" class="muted" hidden>Deschide un clip YouTube ca să-l poți salva.</p>
+
+  <section id="main" hidden>
+    <div id="title"></div>
+    <label class="field">Format
+      <select id="quality">
+        <option value="best">Video – cea mai bună calitate</option>
+        <option value="1080">Video – max 1080p</option>
+        <option value="720">Video – max 720p</option>
+        <option value="480">Video – max 480p</option>
+        <option value="audio">Doar audio (MP3)</option>
+      </select>
+    </label>
+
+    <label class="check"><input type="checkbox" id="clip"> Doar o porțiune (clip)</label>
+    <div id="clipbox" hidden>
+      <div class="row">
+        <span>De la</span><input id="start" placeholder="0:00">
+        <button id="setStart" title="Momentul curent din player">⏱ acum</button>
+      </div>
+      <div class="row">
+        <span>Până la</span><input id="end" placeholder="1:30">
+        <button id="setEnd" title="Momentul curent din player">⏱ acum</button>
+      </div>
+    </div>
+
+    <button id="download" class="primary">Descarcă</button>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <h2>Descărcări</h2>
+  <ul id="jobs"></ul>
+  <div class="row footer">
+    <button id="openFolder">📂 Deschide folderul</button>
+    <button id="clear">Curăță lista</button>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
