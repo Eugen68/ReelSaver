@@ -1,6 +1,18 @@
 const $ = (id) => document.getElementById(id);
 let tab = null;
 let videoId = null;
+let playlistId = null;
+
+function parsePlaylistId(url) {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.endsWith("youtube.com")) return null;
+    const id = u.searchParams.get("list");
+    return id && /^[\w-]{2,64}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseVideoId(url) {
   try {
@@ -74,9 +86,11 @@ function renderJobs(jobs) {
     const s = document.createElement("div");
     s.className = "s";
     let info = j.state;
+    if (j.state === "descărcare" && j.item) info += ` clip ${j.item}` + (j.total ? `/${j.total}` : "") + " ·";
     if (j.state === "descărcare") info += ` ${j.percent.toFixed(1)}%` + (j.speed ? ` · ${j.speed}` : "") + (j.eta ? ` · ${j.eta} rămas` : "");
     if (j.state === "eroare" && j.error) info += ": " + j.error;
-    if (j.state === "gata" && j.file) info += " · " + j.file.split(/[\\/]/).pop();
+    if (j.state === "gata" && j.playlistId) info += ` · ${j.count || 0} clipuri` + (j.skipped ? `, ${j.skipped} indisponibile` : "");
+    else if (j.state === "gata" && j.file) info += " · " + j.file.split(/[\\/]/).pop();
     s.textContent = info;
     li.append(t, s);
     if (j.state !== "gata" && j.state !== "eroare") {
@@ -112,9 +126,23 @@ async function checkHost() {
 async function init() {
   [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   videoId = tab && parseVideoId(tab.url);
-  if (videoId) {
+  playlistId = tab && parsePlaylistId(tab.url);
+  if (videoId || playlistId) {
     $("main").hidden = false;
     $("title").textContent = (tab.title || "").replace(/^\(\d+\)\s*/, "").replace(/ - YouTube$/, "");
+    if (playlistId) {
+      $("plbox").hidden = false;
+      if (!videoId) {
+        $("all").checked = true;
+        $("one").parentElement.hidden = true;
+      }
+      const sync = () => {
+        $("cliprow").hidden = $("all").checked;
+        $("clipbox").hidden = $("all").checked || !$("clip").checked;
+      };
+      $("one").onchange = $("all").onchange = sync;
+      sync();
+    }
   } else {
     $("notyt").hidden = false;
   }
@@ -130,7 +158,10 @@ async function init() {
   $("download").onclick = async () => {
     $("msg").textContent = "";
     const job = { videoId, title: $("title").textContent, quality: $("quality").value };
-    if ($("clip").checked) {
+    if (playlistId && $("all").checked) {
+      delete job.videoId;
+      job.playlistId = playlistId;
+    } else if ($("clip").checked) {
       const start = parseTime($("start").value) ?? 0;
       const end = parseTime($("end").value);
       if (Number.isNaN(start) || Number.isNaN(end) || end == null) {

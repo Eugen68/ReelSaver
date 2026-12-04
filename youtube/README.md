@@ -1,8 +1,13 @@
 # YT Saver – add-on Firefox pentru salvat clipuri YouTube
 
+**Pe pagina clipului** apare un buton **⬇ Salvează** lângă Like/Share: un click descarcă cu formatul
+ales ultima dată, iar săgeata **▾** de lângă el îți lasă să alegi alt format.
+
 Butonul din bara Firefox deschide un panou în care alegi:
 - **formatul**: video la calitate maximă / 1080p / 720p / 480p sau **doar audio (MP3)**
 - **doar o porțiune** (clip): „De la” / „Până la”, cu butonul **⏱ acum** care preia momentul curent din player
+- **tot playlistul**, când clipul e deschis dintr-un playlist sau ești pe pagina playlistului:
+  clipurile se salvează numerotate, într-un folder cu numele playlistului; cele indisponibile sunt sărite
 - lista de descărcări cu progres, plus o notificare la final
 
 Fișierele ajung în `~/Downloads/YouTube` (pe Windows: `C:\Users\<tu>\Downloads\YouTube`).

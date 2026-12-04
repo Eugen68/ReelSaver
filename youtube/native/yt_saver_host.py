@@ -17,6 +17,7 @@ DOWNLOAD_DIR = os.environ.get("YT_SAVER_DIR") or os.path.join(
     os.path.expanduser("~"), "Downloads", "YouTube"
 )
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{2,64}$")
 FORMATS = {
     "best": "bv*+ba/b",
     "1080": "bv*[height<=1080]+ba/b[height<=1080]/b",
@@ -134,8 +135,13 @@ def open_folder():
 
 
 def download(msg):
-    video_id = str(msg.get("videoId", ""))
-    if not VIDEO_ID_RE.match(video_id):
+    playlist_id = msg.get("playlistId")
+    video_id = str(msg.get("videoId") or "")
+    if playlist_id is not None:
+        playlist_id = str(playlist_id)
+        if not PLAYLIST_ID_RE.match(playlist_id):
+            return send({"type": "error", "message": "ID playlist invalid"})
+    elif not VIDEO_ID_RE.match(video_id):
         return send({"type": "error", "message": "ID video invalid"})
     quality = msg.get("quality", "best")
     if quality not in FORMATS:
@@ -146,20 +152,32 @@ def download(msg):
         return send({"type": "error", "message": "Interval de timp invalid"})
     if end is not None and (start or 0) >= end:
         return send({"type": "error", "message": "Sfârșitul trebuie să fie după început"})
+    if playlist_id is not None:
+        start = end = None  # porțiunile au sens doar pentru un singur clip
 
     base = ytdlp_cmd()
     if not base:
         return send({"type": "error", "message": "yt-dlp nu este instalat (pip install -U yt-dlp)"})
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
-    suffix = f" (clip {fmt_time(start or 0)}-{fmt_time(end)})" if end is not None else ""
-    cmd = base + js_runtime_args() + [
-        "--no-playlist", "--newline", "--progress", "--no-simulate", "--no-colors",
+    if playlist_id is not None:
+        template = "%(playlist_title).100B/%(playlist_index)03d - %(title).120B [%(id)s].%(ext)s"
+        url = f"https://www.youtube.com/playlist?list={playlist_id}"
+        mode = ["--yes-playlist", "--ignore-errors"]
+    else:
+        suffix = f" (clip {fmt_time(start or 0)}-{fmt_time(end)})" if end is not None else ""
+        template = f"%(title).150B [%(id)s]{suffix}.%(ext)s"
+        url = f"https://www.youtube.com/watch?v={video_id}"
+        mode = ["--no-playlist"]
+
+    cmd = base + js_runtime_args() + mode + [
+        "--newline", "--progress", "--no-simulate", "--no-colors",
         "-P", DOWNLOAD_DIR,
-        "-o", f"%(title).150B [%(id)s]{suffix}.%(ext)s",
+        "-o", template,
         "-f", FORMATS[quality],
         "--progress-template",
-        "download:@@P %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
+        "download:@@P %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s"
+        "|%(info.playlist_index)s|%(info.n_entries)s",
         "--print", "after_move:@@F %(filepath)s",
     ]
     if quality == "audio":
@@ -168,7 +186,7 @@ def download(msg):
         cmd += ["--merge-output-format", "mp4"]
     if end is not None:
         cmd += ["--download-sections", f"*{start or 0}-{end}", "--force-keyframes-at-cuts"]
-    cmd.append(f"https://www.youtube.com/watch?v={video_id}")
+    cmd.append(url)
 
     send({"type": "status", "state": "pornire"})
     kwargs = {}
@@ -179,35 +197,42 @@ def download(msg):
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", bufsize=1, env=env, **kwargs)
 
-    final_file, last_error, tail = None, None, []
+    files, errors, tail = [], [], []
     for line in proc.stdout:
         line = line.strip()
         if not line:
             continue
         if line.startswith("@@P "):
-            pct, _, rest = line[4:].partition("|")
-            speed, _, eta = rest.partition("|")
+            parts = [x.strip() for x in line[4:].split("|")]
+            parts += [""] * (5 - len(parts))
+            pct, speed, eta, index, total = parts[:5]
             try:
-                percent = float(pct.strip().rstrip("%"))
+                percent = float(pct.rstrip("%"))
             except ValueError:
                 continue
             send({"type": "progress", "percent": percent,
-                  "speed": speed.strip() if "N/A" not in speed else "",
-                  "eta": eta.strip() if "N/A" not in eta else ""})
+                  "speed": "" if "N/A" in speed else speed,
+                  "eta": "" if "N/A" in eta else eta,
+                  "item": int(index) if index.isdigit() else None,
+                  "total": int(total) if total.isdigit() else None})
         elif line.startswith("@@F "):
-            final_file = line[4:]
+            files.append(line[4:])
         else:
             tail = (tail + [line])[-5:]
             if line.startswith("ERROR:"):
-                last_error = line[6:].strip()
+                errors.append(line[6:].strip())
             elif line.startswith(("[Merger]", "[ExtractAudio]", "[VideoRemuxer]", "[FixupM3u8]")):
                 send({"type": "status", "state": "procesare"})
     code = proc.wait()
 
-    if code == 0:
-        send({"type": "done", "file": final_file})
+    if code == 0 or (playlist_id is not None and files):
+        done = {"type": "done", "file": files[-1] if files else None, "count": len(files)}
+        if errors:
+            done["skipped"] = len(errors)
+        send(done)
     else:
-        send({"type": "error", "message": last_error or (tail[-1] if tail else f"yt-dlp a ieșit cu codul {code}")})
+        last = errors[-1] if errors else (tail[-1] if tail else f"yt-dlp a ieșit cu codul {code}")
+        send({"type": "error", "message": last})
 
 
 def main():

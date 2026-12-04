@@ -47,6 +47,8 @@ async function startJob(job) {
         j.percent = m.percent;
         j.speed = m.speed;
         j.eta = m.eta;
+        if (m.item) j.item = m.item;
+        if (m.total) j.total = m.total;
         save();
         break;
       case "status":
@@ -57,8 +59,15 @@ async function startJob(job) {
         j.state = "gata";
         j.percent = 100;
         j.file = m.file;
+        j.count = m.count;
+        j.skipped = m.skipped || 0;
         save(true);
-        notify("Descărcare terminată", j.title || m.file || "");
+        notify(
+          "Descărcare terminată",
+          j.playlistId
+            ? `${j.title}: ${m.count} clipuri salvate` + (j.skipped ? `, ${j.skipped} indisponibile` : "")
+            : j.title || m.file || ""
+        );
         break;
       case "error":
         j.state = "eroare";

@@ -1,0 +1,11 @@
+#ytsaver-btn { position: relative; display: inline-flex; align-items: center; margin-right: 8px; flex: none; }
+#ytsaver-btn button { font: 500 14px/36px Roboto, Arial, sans-serif; height: 36px; border: none; cursor: pointer;
+  background: var(--yt-spec-badge-chip-background, rgba(0,0,0,.05)); color: var(--yt-spec-text-primary, #0f0f0f); }
+#ytsaver-btn button:hover { background: var(--yt-spec-button-chip-background-hover, rgba(0,0,0,.1)); }
+#ytsaver-btn .ytsaver-main { display: inline-flex; gap: 6px; padding: 0 12px 0 14px; border-radius: 18px 0 0 18px; }
+#ytsaver-btn .ytsaver-main span:first-child { color: #e62117; font-size: 16px; }
+#ytsaver-btn .ytsaver-arrow { padding: 0 10px; border-radius: 0 18px 18px 0; border-left: 1px solid rgba(128,128,128,.3) !important; }
+#ytsaver-btn .ytsaver-menu { position: absolute; top: 42px; left: 0; z-index: 9999; min-width: 230px; padding: 8px 0;
+  border-radius: 12px; box-shadow: 0 4px 32px rgba(0,0,0,.25); background: var(--yt-spec-menu-background, #fff); }
+#ytsaver-btn .ytsaver-menu[hidden] { display: none; }
+#ytsaver-btn .ytsaver-menu button { display: block; width: 100%; text-align: left; padding: 0 16px; border-radius: 0; background: transparent; }

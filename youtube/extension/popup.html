@@ -22,7 +22,11 @@
       </select>
     </label>
 
-    <label class="check"><input type="checkbox" id="clip"> Doar o porțiune (clip)</label>
+    <div id="plbox" hidden>
+      <label class="check"><input type="radio" name="what" id="one" checked> Doar acest clip</label>
+      <label class="check"><input type="radio" name="what" id="all"> Tot playlistul</label>
+    </div>
+    <label class="check" id="cliprow"><input type="checkbox" id="clip"> Doar o porțiune (clip)</label>
     <div id="clipbox" hidden>
       <div class="row">
         <span>De la</span><input id="start" placeholder="0:00">
