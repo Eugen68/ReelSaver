@@ -45,6 +45,21 @@ function classify(url) {
   };
 }
 
+/** Jurnal de cereri (videoId, moment) – clipul care rulează cere bucăți noi continuu. */
+const recent = [];
+function logRequest(tabId, videoId) {
+  const now = Date.now();
+  recent.push({ tabId, videoId, t: now });
+  while (recent.length && now - recent[0].t > 60000) recent.shift();
+}
+
+/** Id-ul clipului din adresa paginii (facebook.com/reel/ID, watch/?v=ID, /videos/ID). */
+function idFromPageUrl(url) {
+  if (!url) return null;
+  const m = url.match(/\/reels?\/(\d+)/) || url.match(/[?&]v=(\d+)/) || url.match(/\/videos\/(?:[^/?#]+\/)?(\d+)/);
+  return m ? m[1] : null;
+}
+
 /** Diagnostic: câte cereri fbcdn am văzut în total / câte arătau a video. */
 const stats = { fbcdn: 0, video: 0, noTab: 0 };
 /** Cereri fără tab (ex. făcute de un service worker) – folosite dacă tab-ul n-are nimic. */
@@ -64,7 +79,8 @@ browser.webRequest.onBeforeRequest.addListener(
     const c = classify(d.url);
     let m = perTab.get(tabId);
     if (!m) { m = new Map(); perTab.set(tabId, m); }
-    m.set(c.url, c); // re-setarea actualizează seq → cel mai recent clip redat câștigă
+    m.set(c.url, c);
+    logRequest(tabId, c.videoId);
     if (tabId >= 0) updateBadge(tabId);
   },
   { urls: ["*://*.fbcdn.net/*", "*://*.facebook.com/*video*"] }
@@ -77,25 +93,52 @@ browser.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) { perTab.delete(d.tabId); updateBadge(d.tabId); }
 });
 
-/** Cea mai bună combinație pentru clipul redat cel mai recent. */
-function bestPlan(tabId) {
+/**
+ * Alege clipul de pe ecran, nu pe cele preîncărcate de Facebook:
+ *  1) id-ul din adresa paginii, dacă avem fluxuri pentru el;
+ *  2) altfel, clipul cu cele mai multe cereri în ultimele 8 secunde (cel care rulează).
+ */
+function bestPlan(tabId, pageUrl) {
   let m = perTab.get(tabId);
-  if (!m || !m.size) m = perTab.get(NO_TAB);
+  let src = tabId;
+  if (!m || !m.size) { m = perTab.get(NO_TAB); src = NO_TAB; }
   if (!m || !m.size) return null;
   const all = [...m.values()];
   const videos = all.filter((c) => c.kind === "video");
   if (!videos.length) return null;
-  const id = videos.reduce((a, b) => (b.seq > a.seq ? b : a)).videoId;
+
+  let id;
+  let how;
+  const fromUrl = idFromPageUrl(pageUrl);
+  if (fromUrl && videos.some((c) => c.videoId === fromUrl)) {
+    id = fromUrl;
+    how = "după adresa paginii";
+  } else {
+    const now = Date.now();
+    const score = new Map();
+    for (const r of recent) {
+      if (r.tabId !== src || now - r.t > 8000) continue;
+      score.set(r.videoId, (score.get(r.videoId) || 0) + 1);
+    }
+    const ids = [...new Set(videos.map((c) => c.videoId))];
+    const lastSeq = (vid) => Math.max(...videos.filter((c) => c.videoId === vid).map((c) => c.seq));
+    ids.sort((a, b) => (score.get(b) || 0) - (score.get(a) || 0) || lastSeq(b) - lastSeq(a));
+    id = ids[0];
+    how = "după clipul care rulează";
+  }
+
   const v = videos.filter((c) => c.videoId === id)
     .reduce((a, b) => (b.height * 1e8 + b.bitrate > a.height * 1e8 + a.bitrate ? b : a));
   const audios = all.filter((c) => c.kind === "audio" && c.videoId === id);
   const a = audios.length ? audios.reduce((x, y) => (y.bitrate > x.bitrate ? y : x)) : null;
   const label = (v.height ? v.height + "p" : "video") + (a ? " + sunet" : " (fără sunet încă)");
-  return { video: v, audio: a, label };
+  return { video: v, audio: a, label, id, how };
 }
 
-function updateBadge(tabId) {
-  const p = bestPlan(tabId);
+async function updateBadge(tabId) {
+  let url = null;
+  try { url = (await browser.tabs.get(tabId)).url; } catch (e) { return; }
+  const p = bestPlan(tabId, url);
   browser.browserAction.setBadgeText({ tabId, text: p ? (p.audio ? "✓" : "…") : "" });
   browser.browserAction.setBadgeBackgroundColor({ tabId, color: p && p.audio ? "#2e7d32" : "#888" });
 }
@@ -127,8 +170,8 @@ function stamp() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-async function save(tabId, port) {
-  const plan = bestPlan(tabId);
+async function save(tabId, pageUrl, port) {
+  const plan = bestPlan(tabId, pageUrl);
   if (!plan) throw new Error("Niciun video găsit. Pornește reel-ul și mai încearcă.");
   const send = (msg) => { try { port.postMessage(msg); } catch (e) { /* popup închis */ } };
 
@@ -145,7 +188,7 @@ async function save(tabId, port) {
   const blobUrl = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
   const id = await browser.downloads.download({
     url: blobUrl,
-    filename: `ReelSaver/reel_${stamp()}.mp4`,
+    filename: `ReelSaver/reel_${plan.id || "x"}_${stamp()}.mp4`,
     saveAs: false,
   });
   const cleanup = (delta) => {
@@ -161,15 +204,14 @@ async function save(tabId, port) {
 browser.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (msg) => {
     if (msg.type === "status") {
-      const p = bestPlan(msg.tabId);
-      const mine = perTab.get(msg.tabId);
+      const p = bestPlan(msg.tabId, msg.url);
       port.postMessage({
         plan: p ? p.label : null, hasAudio: !!(p && p.audio),
-        diag: `fbcdn: ${stats.fbcdn} · video: ${stats.video} · fără tab: ${stats.noTab} · tab: ${mine ? mine.size : 0}`,
+        diag: p ? `Clip ${p.id || "?"} · ales ${p.how}` : "",
       });
     } else if (msg.type === "save") {
       try {
-        const label = await save(msg.tabId, port);
+        const label = await save(msg.tabId, msg.url, port);
         port.postMessage({ done: true, text: `Salvat (${label}) în Descărcări/ReelSaver ✔` });
       } catch (e) {
         port.postMessage({ error: e.message || String(e) });

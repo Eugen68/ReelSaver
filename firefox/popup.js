@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const port = browser.runtime.connect();
 let tabId = null;
+let tabUrl = null;
 let busy = false;
 
 function show(text, cls) {
@@ -33,12 +34,16 @@ port.onMessage.addListener((m) => {
 $("save").addEventListener("click", () => {
   busy = true;
   $("save").disabled = true;
-  port.postMessage({ type: "save", tabId });
+  port.postMessage({ type: "save", tabId, url: tabUrl });
 });
 
 browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
   tabId = tab.id;
-  const poll = () => { if (!busy) port.postMessage({ type: "status", tabId }); };
+  const poll = async () => {
+    if (busy) return;
+    try { tabUrl = (await browser.tabs.get(tabId)).url; } catch (e) { /* tab închis */ }
+    port.postMessage({ type: "status", tabId, url: tabUrl });
+  };
   poll();
   setInterval(poll, 1500);
 });
