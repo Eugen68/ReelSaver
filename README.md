@@ -28,3 +28,33 @@ Dacă Android Studio cere wrapper: Terminal → `gradle wrapper` (sau acceptă p
 
 Facebook își schimbă des structura paginilor; dacă nu mai găsește videoclipul,
 cheile de căutat sunt în `VideoExtractor.KEYS`.
+
+---
+
+# ReelSaver pentru Firefox (Windows / Linux / macOS)
+
+Extensia din folderul `firefox/` face același lucru în Firefox pe PC: prinde fluxurile video
+și audio ale reel-ului, le descarcă și le unește direct în browser (fără ffmpeg) într-un MP4
+salvat în `Descărcări/ReelSaver`.
+
+## Instalare
+Fișierul `ReelSaver-firefox.xpi` e în release-ul „latest” de pe GitHub.
+
+- **Rapid, pentru test:** `about:debugging` → *Acest Firefox* → *Încarcă un supliment temporar* →
+  alege `manifest.json` din folderul `firefox` (sau fișierul `.xpi`). Rămâne până închizi Firefox.
+- **Permanent:** Firefox standard instalează doar extensii semnate de Mozilla. Fă-ți cont pe
+  https://addons.mozilla.org/developers/ → *Submit a New Add-on* → *On your own* (nelistat) și
+  încarcă `.xpi`-ul; semnarea automată durează câteva minute, apoi instalezi fișierul semnat.
+- Alternativ, în Firefox Developer Edition / Nightly / ESR poți pune
+  `xpinstall.signatures.required = false` în `about:config` și instala `.xpi`-ul direct.
+
+## Utilizare
+1. Deschide reel-ul pe facebook.com și lasă-l să ruleze câteva secunde, cu sunetul pornit.
+2. Iconița ReelSaver din bara Firefox primește o bifă verde când are video + sunet.
+3. Click pe iconiță → **Salvează**.
+
+## Cum funcționează
+- `background.js` ascultă cererile `*.fbcdn.net/*.mp4` per tab și citește parametrul `efg`
+  (rezoluție, audio/video, id-ul clipului).
+- `mux.js` unește cele două MP4 fragmentate: construiește un `moov` cu ambele piste, renumerotează
+  pista audio și intercalează fragmentele `moof/mdat` după timp.

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 2,
+  "name": "ReelSaver",
+  "version": "1.0.0",
+  "description": "Salvează reel-urile Facebook (video + sunet) ca MP4 în Descărcări/ReelSaver.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "reelsaver@yo9va.ro",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": [
+    "webRequest",
+    "webNavigation",
+    "downloads",
+    "*://*.fbcdn.net/*",
+    "*://*.facebook.com/*"
+  ],
+  "background": { "scripts": ["mux.js", "background.js"] },
+  "browser_action": {
+    "default_title": "ReelSaver",
+    "default_popup": "popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" }
+}
