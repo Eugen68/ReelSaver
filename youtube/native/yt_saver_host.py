@@ -33,7 +33,25 @@ _extra = [
     "/usr/local/bin",
     os.path.dirname(os.path.abspath(__file__)),  # yt-dlp/ffmpeg puse lângă script
 ]
-os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", "")] + _extra)
+if IS_WIN:
+    # Firefox pornit înainte de instalarea cu winget are un PATH vechi:
+    # citim PATH-ul actual din registry + folderul de link-uri winget.
+    import winreg
+
+    for _root, _key in (
+        (winreg.HKEY_CURRENT_USER, r"Environment"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+    ):
+        try:
+            with winreg.OpenKey(_root, _key) as k:
+                _extra += os.path.expandvars(winreg.QueryValueEx(k, "Path")[0]).split(os.pathsep)
+        except OSError:
+            pass
+    _local = os.environ.get("LOCALAPPDATA", "")
+    if _local:
+        _extra.append(os.path.join(_local, "Microsoft", "WinGet", "Links"))
+    _extra.append(os.path.expanduser(r"~\.deno\bin"))
+os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", "")] + [p for p in _extra if p])
 
 
 # ---------- protocol native messaging ----------
