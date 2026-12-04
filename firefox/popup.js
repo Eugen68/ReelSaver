@@ -10,6 +10,7 @@ function show(text, cls) {
 }
 
 port.onMessage.addListener((m) => {
+  if (m.diag) $("diag").textContent = m.diag;
   if ("plan" in m && !busy) {
     if (m.plan) {
       show("Video găsit: " + m.plan + (m.hasAudio ? "" : ". Lasă clipul să mai ruleze, cu sunetul pornit."));

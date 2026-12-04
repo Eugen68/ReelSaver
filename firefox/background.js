@@ -45,19 +45,29 @@ function classify(url) {
   };
 }
 
+/** Diagnostic: câte cereri fbcdn am văzut în total / câte arătau a video. */
+const stats = { fbcdn: 0, video: 0, noTab: 0 };
+/** Cereri fără tab (ex. făcute de un service worker) – folosite dacă tab-ul n-are nimic. */
+const NO_TAB = -1;
+
 browser.webRequest.onBeforeRequest.addListener(
   (d) => {
-    if (d.tabId < 0) return;
-    let path;
-    try { path = new URL(d.url).pathname; } catch (e) { return; }
-    if (!path.endsWith(".mp4")) return;
+    stats.fbcdn++;
+    let u;
+    try { u = new URL(d.url); } catch (e) { return; }
+    // Video Facebook: cale .mp4 sau parametrul efg (descrierea fluxului).
+    if (!u.pathname.includes(".mp4") && !u.searchParams.has("efg")) return;
+    if (/\.(jpg|jpeg|png|webp|gif)$/i.test(u.pathname)) return;
+    stats.video++;
+    const tabId = d.tabId >= 0 ? d.tabId : NO_TAB;
+    if (tabId === NO_TAB) stats.noTab++;
     const c = classify(d.url);
-    let m = perTab.get(d.tabId);
-    if (!m) { m = new Map(); perTab.set(d.tabId, m); }
+    let m = perTab.get(tabId);
+    if (!m) { m = new Map(); perTab.set(tabId, m); }
     m.set(c.url, c); // re-setarea actualizează seq → cel mai recent clip redat câștigă
-    updateBadge(d.tabId);
+    if (tabId >= 0) updateBadge(tabId);
   },
-  { urls: ["*://*.fbcdn.net/*"] }
+  { urls: ["*://*.fbcdn.net/*", "*://*.facebook.com/*video*"] }
 );
 
 browser.tabs.onRemoved.addListener((id) => perTab.delete(id));
@@ -69,7 +79,8 @@ browser.webNavigation.onCommitted.addListener((d) => {
 
 /** Cea mai bună combinație pentru clipul redat cel mai recent. */
 function bestPlan(tabId) {
-  const m = perTab.get(tabId);
+  let m = perTab.get(tabId);
+  if (!m || !m.size) m = perTab.get(NO_TAB);
   if (!m || !m.size) return null;
   const all = [...m.values()];
   const videos = all.filter((c) => c.kind === "video");
@@ -151,7 +162,11 @@ browser.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (msg) => {
     if (msg.type === "status") {
       const p = bestPlan(msg.tabId);
-      port.postMessage({ plan: p ? p.label : null, hasAudio: !!(p && p.audio) });
+      const mine = perTab.get(msg.tabId);
+      port.postMessage({
+        plan: p ? p.label : null, hasAudio: !!(p && p.audio),
+        diag: `fbcdn: ${stats.fbcdn} · video: ${stats.video} · fără tab: ${stats.noTab} · tab: ${mine ? mine.size : 0}`,
+      });
     } else if (msg.type === "save") {
       try {
         const label = await save(msg.tabId, port);
